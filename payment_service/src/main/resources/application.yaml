@@ -1,0 +1,30 @@
+
+spring:
+  application:
+    name: payment-service
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/paymentdb
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://admin:admin123@localhost:8761/eureka/
+  instance:
+    preferIpAddress: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,beans,httptrace
+
+  endpoint:
+    health:
+      show-details: always
+
+info:
+  app:
+    name: payment-service
+    version: 1.0.0
+    description: Manages Payment Processing

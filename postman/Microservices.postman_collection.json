@@ -1,0 +1,98 @@
+{
+  "info": {
+    "name": "Microservices (via API Gateway)",
+    "description": "CRUD flow for product-service and order-service routed through the Spring Cloud Gateway on port 8083. Eureka must be running (8761) and MongoDB on 27017.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gatewayUrl", "value": "http://localhost:8083" },
+    { "key": "eurekaUrl", "value": "http://localhost:8761" },
+    { "key": "productId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Product - Create",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{gatewayUrl}}/api/products", "host": ["{{gatewayUrl}}"], "path": ["api", "products"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Laptop\",\n  \"description\": \"Dell XPS\",\n  \"price\": 1200.50,\n  \"stockQuantity\": 10\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('productId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Product - List All",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{gatewayUrl}}/api/products", "host": ["{{gatewayUrl}}"], "path": ["api", "products"] }
+      }
+    },
+    {
+      "name": "Product - Get By Id",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{gatewayUrl}}/api/products/{{productId}}", "host": ["{{gatewayUrl}}"], "path": ["api", "products", "{{productId}}"] }
+      }
+    },
+    {
+      "name": "Order - Place (calls product-service)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{gatewayUrl}}/api/orders", "host": ["{{gatewayUrl}}"], "path": ["api", "orders"] },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"customerEmail\": \"student@campus.edu\",\n  \"quantity\": 2\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('status 201', () => pm.response.to.have.status(201));",
+              "pm.test('order COMPLETED', () => pm.expect(pm.response.json().status).to.eql('COMPLETED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Order - List All",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{gatewayUrl}}/api/orders", "host": ["{{gatewayUrl}}"], "path": ["api", "orders"] }
+      }
+    },
+    {
+      "name": "Eureka - Registered Apps (basic auth admin/admin123)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "auth": {
+          "type": "basic",
+          "basic": [
+            { "key": "username", "value": "admin" },
+            { "key": "password", "value": "admin123" }
+          ]
+        },
+        "url": { "raw": "{{eurekaUrl}}/eureka/apps", "host": ["{{eurekaUrl}}"], "path": ["eureka", "apps"] }
+      }
+    }
+  ]
+}
