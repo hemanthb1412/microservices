@@ -1,0 +1,26 @@
+server:
+  port: 9093
+
+spring:
+  application:
+    name: message-consumer
+  kafka:
+    bootstrap-servers: ${KAFKA_URL:localhost:9092}
+    consumer:
+      group-id: message-consumer-group
+      auto-offset-reset: earliest
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: guest
+    password: guest
+
+management:
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    propagation:
+      type: b3
+  zipkin:
+    base-url: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}

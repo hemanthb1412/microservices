@@ -31,22 +31,34 @@ spring:
 eureka:
   client:
     service-url:
-      defaultZone: http://admin:admin123@localhost:8761/eureka/
+      defaultZone: ${EUREKA_URL:http://admin:admin123@eureka-server:8761/eureka/}
   instance:
+    host-name: eureka-server
     prefer-ip-address: true
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,env,beans,loggers,httptrace,gateway
+        include: health,info,metrics,env,beans,loggers,httptrace,gateway,prometheus
       base-path: /actuator
 
   endpoint:
     health:
       show-details: always
     gateway:
-      access:unrestricted
+      access: unrestricted
+    prometheus:
+      access: unrestricted
+
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    propagation:
+      type: b3
+  zipkin:
+    base-url: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}
 
 info:
   app:
@@ -54,3 +66,17 @@ info:
     version: 1.0.0
     description: Manages API GATEWAY
       
+springdoc:
+  swagger-ui:
+    # Enable Swagger UI for API documentation
+    urls:
+      - name: Product Service
+        url: /api/products/v3/api-docs
+      - name: Order Service
+        url: /api/orders/v3/api-docs
+      - name: Payment Service
+        url: /api/payments/v3/api-docs
+
+logging:
+  level:
+    org.springframework.cloud.sulet: DEBUG

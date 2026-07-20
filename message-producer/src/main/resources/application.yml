@@ -1,0 +1,28 @@
+server:
+  port: 8086
+  # HTTP port for the producer's REST API (the Kafka broker lives on 9092).
+  # 8081-8085 are taken by product/order/gateway/payment/auth services.
+
+spring:
+  application:
+    name: message-producer
+  kafka:
+    bootstrap-servers: ${KAFKA_URL:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: guest
+    password: guest
+
+management:
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    propagation:
+      type: b3
+  zipkin:
+    base-url: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}

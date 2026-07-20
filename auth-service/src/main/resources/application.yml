@@ -1,0 +1,43 @@
+server:
+  port: 8085
+spring:
+  application:
+    name: auth-service
+  config:
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8889}
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/authdb}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://admin:admin123@localhost:8761/eureka/}
+    instance:
+      prefer-ip-address: true
+logging:
+  level:
+    com.tnf.authservice: DEBUG
+    org.springframework.cloud.sulet: DEBUG
+
+jwt:
+  secret: 12345678990asdfghjklqwertyuiopasdfhhjklllvhgdjt12345678945678
+  expiration: 86400000
+
+# Springdoc / Swagger OpenAPI
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    propagation:
+      type: b3
+  zipkin:
+    base-url: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}
+
+

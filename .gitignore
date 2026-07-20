@@ -1,0 +1,18 @@
+# local secrets
+.env
+
+# build output
+target/
+*.jar
+*.class
+
+# run logs / pids
+.run-logs/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store

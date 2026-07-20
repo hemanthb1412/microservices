@@ -1,0 +1,215 @@
+# Full stack for the microservices project.
+#
+# Run from this folder:
+#   docker compose -f DockerCompose.yml build
+#   docker compose -f DockerCompose.yml up -d
+#   docker compose -f DockerCompose.yml ps
+#   docker compose -f DockerCompose.yml logs -f
+#   docker compose -f DockerCompose.yml down
+#
+# Requires a .env file in this folder with GIT_REPO_URI / GIT_USERNAME / GIT_PASSWORD
+# (used by the config-server to reach its private Git config repo).
+
+services:
+  # ---------- Infrastructure ----------
+  mongo:
+    image: mongo:6
+    container_name: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - microservices-net
+
+  zipkin:
+    image: openzipkin/zipkin
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+    networks:
+      - microservices-net
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9094
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    networks:
+      - microservices-net
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - microservices-net
+
+  # ---------- Platform services ----------
+  config-server:
+    build: ./config-server
+    container_name: config-server
+    ports:
+      - "8889:8889"
+    environment:
+      - GIT_REPO_URI=${GIT_REPO_URI}
+      - GIT_USERNAME=${GIT_USERNAME}
+      - GIT_PASSWORD=${GIT_PASSWORD}
+      - EUREKA_URL=http://eureka-server:8761/eureka/
+    networks:
+      - microservices-net
+
+  eureka-server:
+    build: ./eureka-server
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    depends_on:
+      - config-server
+    environment:
+      - EUREKA_INSTANCE_HOSTNAME=eureka-server
+      - EUREKA_URL=http://eureka-server:8761/eureka/
+    networks:
+      - microservices-net
+
+  # ---------- Business services ----------
+  auth-service:
+    build: ./auth-service
+    container_name: auth-service
+    ports:
+      - "8085:8085"
+    depends_on:
+      - eureka-server
+      - config-server
+      - mongo
+    environment:
+      - CONFIG_SERVER_URL=http://config-server:8889
+      - EUREKA_URL=http://admin:admin123@eureka-server:8761/eureka/
+      - MONGODB_URI=mongodb://mongo:27017/authdb
+      - ZIPKIN_URL=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservices-net
+
+  product-service:
+    build: ./product-service
+    container_name: product-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      - eureka-server
+      - config-server
+      - mongo
+    environment:
+      - CONFIG_SERVER_URL=http://config-server:8889
+      - EUREKA_URL=http://admin:admin123@eureka-server:8761/eureka/
+      - MONGODB_URI=mongodb://mongo:27017/productdb
+      - ZIPKIN_URL=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservices-net
+
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      - eureka-server
+      - config-server
+      - mongo
+    environment:
+      - CONFIG_SERVER_URL=http://config-server:8889
+      - EUREKA_URL=http://admin:admin123@eureka-server:8761/eureka/
+      - MONGODB_URI=mongodb://mongo:27017/orderdb
+      - ZIPKIN_URL=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservices-net
+
+  payment-service:
+    build: ./payment_service
+    container_name: payment-service
+    ports:
+      - "8084:8084"
+    depends_on:
+      - eureka-server
+      - config-server
+      - mongo
+    environment:
+      - CONFIG_SERVER_URL=http://config-server:8889
+      - EUREKA_URL=http://admin:admin123@eureka-server:8761/eureka/
+      - MONGODB_URI=mongodb://mongo:27017/paymentdb
+      - ZIPKIN_URL=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservices-net
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    # Internal port comes from the config-server git repo; adjust the mapping
+    # if the gateway actually listens on a different port.
+    ports:
+      - "8083:8083"
+    depends_on:
+      - eureka-server
+      - config-server
+    environment:
+      - CONFIG_SERVER_URL=http://config-server:8889
+      - EUREKA_URL=http://admin:admin123@eureka-server:8761/eureka/
+      - ZIPKIN_URL=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservices-net
+
+  # ---------- Messaging services (Kafka + RabbitMQ, use shared commonDto) ----------
+  message-producer:
+    build:
+      context: .
+      dockerfile: message-producer/Dockerfile
+    container_name: message-producer
+    ports:
+      - "8086:8086"
+    depends_on:
+      - kafka
+      - rabbitmq
+    environment:
+      - KAFKA_URL=kafka:9092
+      - RABBITMQ_HOST=rabbitmq
+      - ZIPKIN_URL=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservices-net
+
+  message-consumer:
+    build:
+      context: .
+      dockerfile: message-consumer/Dockerfile
+    container_name: message-consumer
+    ports:
+      - "9093:9093"
+    depends_on:
+      - kafka
+      - rabbitmq
+    environment:
+      - KAFKA_URL=kafka:9092
+      - RABBITMQ_HOST=rabbitmq
+      - ZIPKIN_URL=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservices-net
+
+networks:
+  microservices-net:
+    driver: bridge
+
+volumes:
+  mongo-data:

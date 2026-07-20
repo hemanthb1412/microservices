@@ -4,24 +4,39 @@ spring:
     name: payment-service
   data:
     mongodb:
-      uri: mongodb://localhost:27017/paymentdb
+      uri: ${MONGODB_URI:mongodb://localhost:27017/paymentdb}
 
 eureka:
   client:
     serviceUrl:
-      defaultZone: http://admin:admin123@localhost:8761/eureka/
+      defaultZone: ${EUREKA_URL:http://admin:admin123@localhost:8761/eureka/}
   instance:
     preferIpAddress: true
+
+logging:
+  level:
+    org.springframework.cloud.sulet: DEBUG
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,beans,httptrace
+        include: health,info,metrics,beans,httptrace,prometheus
 
   endpoint:
     health:
       show-details: always
+    prometheus:
+      access: unrestricted
+
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    propagation:
+      type: b3
+  zipkin:
+    base-url: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}
 
 info:
   app:
